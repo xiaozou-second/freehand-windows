@@ -1649,8 +1649,12 @@ class Interactive:
     def run(self) -> int:
         from prompt_toolkit.application import create_app_session
         from prompt_toolkit.patch_stdout import patch_stdout
-        if self.pt_output is None:
-            self.pt_output = tui.default_output()
+        # In a Windows terminal that is not a console (Git Bash, mintty, a pipe) prompt_toolkit finds no screen
+        # buffer to drive, so the output is chosen here and both the prompt and patch_stdout print through it.
+        # Elsewhere prompt_toolkit picks its own, and its own session is what the keys of a picker belong to.
+        chosen = None
+        if os.name == "nt":
+            chosen = self.pt_output = self.pt_output or tui.default_output()
         if self.log is not None:
             sys.stdout.write("\x1b[?1049h")    # the alternate screen, left once at the end
             sys.stdout.flush()
@@ -1658,8 +1662,7 @@ class Interactive:
         self.refresh_models_later()
         if connections.saved_models(self.agent.cfg) is None:
             warm_models(self.agent.cfg)              # /model and Alt-P then open at once
-        # The session's output, so that patch_stdout prints through the same one the prompt draws on.
-        with create_app_session(output=self.pt_output):
+        with create_app_session(output=chosen) if chosen is not None else contextlib.nullcontext():
             self.prompt = self.make_prompt()
             self.pt_input, self.pt_output = self.prompt.app.input, self.prompt.app.output
             self.terminal_theme = TerminalTheme(self.pt_input, self.pt_output, self.terminal_appearance)
