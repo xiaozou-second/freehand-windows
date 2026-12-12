@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import re
 import subprocess
+import sys
 
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
@@ -14,6 +15,13 @@ from freehand import export, inputs, session, style, tui, ui
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 STYLE = style.pt_style(style.PALETTES["dark"])
+
+
+def test_the_terminal_interface_imports_off_windows():
+    """prompt_toolkit refuses to import its Win32 output off Windows, so the interface must not need it."""
+    code = "import sys; sys.platform = 'linux'; import freehand.ui, freehand.tui"
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
+    assert result.returncode == 0, result.stderr
 
 
 def pick(keys, rows, **kw):

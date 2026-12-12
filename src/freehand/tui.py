@@ -44,7 +44,6 @@ from prompt_toolkit.layout.processors import (
 from prompt_toolkit.layout.utils import explode_text_fragments
 from prompt_toolkit.output import Output, create_output
 from prompt_toolkit.output.vt100 import Vt100_Output
-from prompt_toolkit.output.win32 import NoConsoleScreenBufferError
 from prompt_toolkit.selection import PasteMode, SelectionState, SelectionType
 from prompt_toolkit.utils import get_cwidth
 
@@ -58,7 +57,9 @@ def default_output() -> Output:
 
     try:
         return create_output()
-    except NoConsoleScreenBufferError:
+    except Exception as error:               # prompt_toolkit's Win32 output is the only one that refuses a host
+        if type(error).__name__ != "NoConsoleScreenBufferError":
+            raise
         return Vt100_Output.from_pty(sys.stdout, term=os.environ.get("TERM") or "xterm-256color")
 
 
