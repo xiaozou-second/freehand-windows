@@ -342,6 +342,8 @@ class Server:
         else:
             directory = session.create(cwd, interactive=True, overrides=self.overrides)
         broker = acp_mcp.Broker(directory, specs) if specs else None
+        if load and not specs:                       # the client's empty list still replaces the earlier one
+            acp_mcp.withdraw(directory)
         try:
             ctl = control.Controller(directory, cwd)
             if ctl.locked_elsewhere():

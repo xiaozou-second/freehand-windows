@@ -125,6 +125,21 @@ def servers(settings: dict[str, Any], directory: Path) -> dict[str, dict[str, An
     return known
 
 
+def withdraw(directory: Path) -> None:
+    """Record that the client supplies no servers now: a later load sees tombstones, not the names it once sent."""
+    try:
+        old = binding(directory, reconnect=True)
+    except mcp.McpError:
+        return
+    if old is None:
+        return
+    removed = sorted(set(old.get("names", []) + old.get("removed", [])))
+    info = metadata(directory)
+    info["acp_mcp_names"] = removed
+    session._atomic_write_json(directory / "session.json", info)
+    session._atomic_write_json(directory / MARKER, {"socket": "", "names": [], "removed": removed})
+
+
 class Remote:
     def __init__(self, name: str, spec: dict[str, Any], timeout: float):
         self.name, self.spec, self.timeout = name, spec, timeout
