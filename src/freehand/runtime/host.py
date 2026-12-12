@@ -6,6 +6,7 @@ library only and must import on Python 3.9.
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 import shutil
 import signal
@@ -96,26 +97,36 @@ def write_text(path: Path, text: str) -> None:
         f.write(text)
 
 
+def _held(error: OSError) -> bool:
+    """Whether *error* says another process holds the lock, rather than that this host cannot lock at all."""
+    busy = (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK)
+    return error.errno in busy or getattr(error, "winerror", None) in (33, 36)
+
+
 def lock(stream: IO[Any], exclusive: bool = True, blocking: bool = True) -> bool:
     """A cross-process lock on an open file. Windows byte-range locks are exclusive only, so *exclusive* is
-    ignored there; False means the lock is held elsewhere and *blocking* is off."""
+    ignored there; False means the lock is held elsewhere and *blocking* is off. A lock this host cannot take at
+    all raises: waiting for it would hang a turn that a broken lock file has nothing to do with."""
     if WINDOWS:
         import msvcrt
-        while True:
-            try:
-                stream.seek(0)
-                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-                return True
-            except OSError:
-                if not blocking:
-                    return False
-                time.sleep(0.05)
-    import fcntl
+
+        def attempt() -> None:
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        def attempt() -> None:
+            mode = (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | (0 if blocking else fcntl.LOCK_NB)
+            fcntl.flock(stream, mode)
+
     while True:
         try:
-            fcntl.flock(stream, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | (0 if blocking else fcntl.LOCK_NB))
+            attempt()
             return True
-        except OSError:
+        except OSError as error:
+            if not _held(error):
+                raise
             if not blocking:
                 return False
             time.sleep(0.05)

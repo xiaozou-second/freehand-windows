@@ -115,6 +115,33 @@ def test_a_second_handle_in_the_same_process_waits_too(tmp_path):
             host.unlock(three)
 
 
+def test_a_lock_the_host_refuses_raises_instead_of_waiting(monkeypatch, tmp_path):
+    """An unavailable lock is not a busy one: waiting for it would hang a turn over a broken lock file."""
+    path = tmp_path / "session.lock"
+    path.touch()
+    module = pytest.importorskip("msvcrt" if os.name == "nt" else "fcntl")
+    name = "locking" if os.name == "nt" else "flock"
+
+    def refuse(*args, **kwargs):
+        raise OSError("locking unavailable")
+
+    monkeypatch.setattr(module, name, refuse)
+    finished, errors = threading.Event(), []
+
+    def take():
+        with open(path, "a+") as stream:
+            try:
+                host.lock(stream)
+            except OSError as error:
+                errors.append(error)
+            finally:
+                finished.set()
+
+    threading.Thread(target=take, daemon=True).start()
+    assert finished.wait(10), "an unavailable lock must not be waited for"
+    assert errors and "locking unavailable" in str(errors[0])
+
+
 def test_locked_reports_another_process_only(tmp_path):
     path = tmp_path / "session.lock"
     path.touch()
