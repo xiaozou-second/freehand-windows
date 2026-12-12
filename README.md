@@ -1,3 +1,6 @@
+> **Unofficial Windows build.** This is a branch of Microsoft's FreeHand with native Windows support; see
+> [WINDOWS.md](WINDOWS.md). Not affiliated with, sponsored or endorsed by Microsoft.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-header-dark.svg?v=bold-2">
