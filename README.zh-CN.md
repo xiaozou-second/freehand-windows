@@ -54,7 +54,7 @@ Freehand 得分最高、成本最低，平均耗时也最短。
 
 支持平台：**macOS、Linux 和 Windows**。命令行和 Web 界面也可在 WSL2 的 Linux 环境中运行。
 在 Windows 上，Freehand 用 bash 执行模型给出的命令，因此需要 Git for Windows（自带 bash）；下面的安装脚本在缺失时会
-自动安装。桌面构建面向 macOS（Apple Silicon 和 Intel）及 Linux（x64），原生 Windows 桌面版 coming soon（即将支持），
+自动安装。桌面构建面向 macOS（Apple Silicon 和 Intel）、Linux（x64）及 Windows（x64），Windows 安装包由 NSIS 生成，
 构建说明见 [desktop/README.md](desktop/README.md)。
 
 在 macOS 或 Linux 上安装：

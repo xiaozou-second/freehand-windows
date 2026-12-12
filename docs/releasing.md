@@ -56,7 +56,7 @@ Dependabot checks npm dependencies in `/desktop` weekly. To reproduce the depend
 ```sh
 cd desktop
 npm ci
-python3 ../.github/scripts/npm_audit.py
+uv run --no-sync python ../.github/scripts/npm_audit.py
 npm run test:build-deps
 npm run test:updates
 ```
@@ -65,12 +65,14 @@ npm run test:updates
 
 - CLI and web: macOS, Linux (also under WSL2) and Windows, where the model's commands run in the bash that Git for
   Windows installs.
-- Desktop: macOS Apple Silicon/Intel and Linux x64; the release matrix uses native macOS runners and Ubuntu 24.04.
+- Desktop: macOS Apple Silicon/Intel, Linux x64 and Windows x64; the release matrix uses native macOS runners,
+  Ubuntu 24.04 and Windows Server 2022.
   Linux outputs are AppImage, deb and x86_64 RPM (for Fedora). The Ubuntu runner installs `rpm` and `xz-utils`
   for RPM packaging. All three formats are kept as workflow artifacts and, when `publish` is enabled, uploaded
   to the draft GitHub release. This does not create a dnf repository. Other Linux distributions are not tested
-  by this matrix; Linux ARM64 desktop packages and WSL2 desktop GUI builds are not covered.
-  Native Windows desktop: **coming soon**.
+  by this matrix; Linux ARM64, Windows ARM64 and WSL2 desktop GUI builds are not covered. Windows produces a
+  per-user NSIS installer (`Freehand-VERSION-x64-Setup.exe`) with its update metadata in `latest.yml`; it is not
+  code-signed, so SmartScreen prompts before running it.
 
 A configured workflow is not evidence that a signed installer has shipped. See
 [desktop/README.md](../desktop/README.md) for signing, notarization and update-feed requirements.

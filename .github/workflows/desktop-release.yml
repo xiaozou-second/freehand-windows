@@ -27,10 +27,14 @@ jobs:
   package:
     needs: checks
     timeout-minutes: 45
+    # One shell everywhere: the signing flags below are written for bash and Git for Windows brings it.
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, ubuntu-24.04]
+        os: [macos-15, macos-15-intel, ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
     env:
       RELEASE_CHANNEL: ${{ inputs.channel }}
@@ -53,7 +57,7 @@ jobs:
       - run: uv sync --locked
       - run: npm ci
         working-directory: desktop
-      - run: python3 ../.github/scripts/npm_audit.py
+      - run: uv run --no-sync python ../.github/scripts/npm_audit.py
         working-directory: desktop
       - run: npm run test:build-deps
         working-directory: desktop
@@ -131,6 +135,7 @@ jobs:
             desktop/dist/*.AppImage
             desktop/dist/*.deb
             desktop/dist/*.rpm
+            desktop/dist/*.exe
             desktop/dist/*.yml
             desktop/dist/*.blockmap
 

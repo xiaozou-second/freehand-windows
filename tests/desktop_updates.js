@@ -6,7 +6,8 @@ const { createUpdates, publishedReleases, latestRelease, installerURL, prepareMa
 const base = "https://github.com/microsoft/FreeHand/releases";
 function release(version = "0.2.0", changes = {}) {
   const names = [`Freehand-${version}-arm64.dmg`, `Freehand-${version}.dmg`, `Freehand-${version}.AppImage`,
-    `freehand-desktop_${version}_amd64.deb`, `freehand-desktop-${version}.x86_64.rpm`];
+    `freehand-desktop_${version}_amd64.deb`, `freehand-desktop-${version}.x86_64.rpm`,
+    `Freehand-${version}-x64-Setup.exe`];
   return { tag_name: `v${version}`, draft: false, prerelease: true,
     assets: names.map((name) => ({ name, browser_download_url: `${base}/download/v${version}/${name}` })), ...changes };
 }
@@ -21,7 +22,8 @@ function fixture(options = {}) {
     calls.push(["check"]);
     return { updateInfo: { version: "0.2.0", freehandMacSigned: true,
       files: ["Freehand-0.2.0-arm64-mac.zip", "Freehand-0.2.0-mac.zip", "Freehand-0.2.0.AppImage",
-        "freehand-desktop_0.2.0_amd64.deb"].map((url) => ({ url, sha512: "fixture-hash" })) } };
+        "freehand-desktop_0.2.0_amd64.deb", "Freehand-0.2.0-x64-Setup.exe"]
+        .map((url) => ({ url, sha512: "fixture-hash" })) } };
   };
   engine.downloadUpdate = async () => { calls.push(["download"]); };
   engine.quitAndInstall = (...args) => { calls.push(["quit", ...args]); };
@@ -74,7 +76,9 @@ test("manual links select the exact architecture and package, never arbitrary as
   assert.ok(installerURL(release(), "linux", "x64", "deb").endsWith("_amd64.deb"));
   assert.ok(installerURL(release(), "linux", "x64", "AppImage").endsWith(".AppImage"));
   assert.ok(installerURL(release(), "linux", "x64", "rpm").endsWith(".x86_64.rpm"));
+  assert.ok(installerURL(release(), "win32", "x64").endsWith("-x64-Setup.exe"));
   assert.equal(installerURL(release(), "linux", "arm64"), null);
+  assert.equal(installerURL(release(), "win32", "arm64"), null);
   const malicious = release();
   malicious.assets.forEach((asset) => { asset.browser_download_url = "https://example.invalid/installer"; });
   assert.equal(installerURL(malicious, "darwin", "arm64"), null);
@@ -109,6 +113,15 @@ test("download Later retains the update; the next check installs without network
   assert.equal(f.engine.channel, "latest");
   assert.equal(f.engine.listenerCount("error"), 1);
   assert.equal(f.calls.find(([name]) => name === "feed")[1].url, `${base}/download/v0.2.0/`);
+});
+
+test("Windows installs through the NSIS updater and skips the macOS validation", async () => {
+  const f = fixture({ platform: "win32", arch: "x64", macSigned: false, packageType: "" }); f.answers.push(0, 0, 0);
+  assert.match((await f.check()).message, /Restarting/);
+  assert.equal(f.count("verify"), 0);
+  assert.equal(f.count("download"), 1);
+  assert.deepEqual(f.calls.filter(([name]) => ["/api/ping", "save", "/api/shutdown", "quit"].includes(name)),
+    [["/api/ping"], ["save"], ["/api/shutdown"], ["quit", false, true]]);
 });
 
 test("Download Later does not download and can be retried", async () => {

@@ -90,7 +90,7 @@ def test_desktop_build_node_requirement_matches_the_toolchain_and_docs():
     for name in ("README.md", "README.zh-CN.md", "desktop/README.md"):
         source = (ROOT / name).read_text()
         assert "Node 22.12" in source
-        assert "coming soon" in source and "Linux" in source
+        assert "Windows" in source and "Linux" in source
 
 
 def test_workflows_declare_least_privilege_permissions_and_pin_third_party_actions():
@@ -165,8 +165,9 @@ def test_packaging_uses_validated_sources_and_smoke_tests_the_native_bundle_inst
     assert "pytest" not in package and "pyflakes" not in package
     for command in ("npm_audit.py", "npm run test:build-deps", "npm run bundle:cli", "npx electron-builder"):
         assert command in package
-    bundle = (ROOT / "desktop" / "scripts" / "bundle-cli.sh").read_text()
-    assert 'FREEHAND_HOME="$(mktemp -d)" desktop/runtime/freehand/freehand --version' in bundle
+    bundle = (ROOT / "desktop" / "scripts" / "bundle-cli.py").read_text()
+    assert "PyInstaller" in bundle and '"--version"' in bundle
+    assert "TemporaryDirectory" in bundle                  # an empty FREEHAND_HOME, never a user's
 
 
 def test_desktop_publishing_joins_all_platforms_and_never_lets_builders_upload():
@@ -212,7 +213,7 @@ def test_linux_desktop_release_builds_and_collects_rpm_alongside_existing_format
     source = (WORKFLOWS / "desktop-release.yml").read_text()
     packaging = job(source, "package")
     # The native Ubuntu runner is x64; the bundled CLI and Electron must have the same architecture.
-    assert "os: [macos-15, macos-15-intel, ubuntu-24.04]" in packaging
+    assert "os: [macos-15, macos-15-intel, ubuntu-24.04, windows-2022]" in packaging
     linux_deps = re.search(
         r"(?ms)^      - name: Install Linux packaging tools\n(.*?)(?=^      - )", packaging,
     )
@@ -226,3 +227,23 @@ def test_linux_desktop_release_builds_and_collects_rpm_alongside_existing_format
     assert "--publish always" not in source
     assert "release-updates.js publish" in job(source, "publish")
     assert "npx electron-builder --publish never $extra" in packaging
+
+
+def test_windows_desktop_release_builds_an_nsis_installer_with_its_own_update_feed():
+    package = json.loads((ROOT / "desktop" / "package.json").read_text())
+    assert package["build"]["win"]["target"] == ["nsis"]
+    assert package["build"]["nsis"]["perMachine"] is False
+    assert package["build"]["win"]["artifactName"] == "${productName}-${version}-${arch}-Setup.${ext}"
+
+    # The updater names the installer the metadata carries, and the merge joins it like the other platforms.
+    installer = (ROOT / "desktop" / "updates.js").read_text()
+    assert 'platform === "win32" && arch === "x64"' in installer
+    merge = (ROOT / "desktop" / "scripts" / "release-updates.js").read_text()
+    assert '["Freehand-windows-2022", "latest.yml", win]' in merge
+    assert '"latest.yml", "SHA256SUMS-desktop.txt"' in merge
+
+    packaging = job((WORKFLOWS / "desktop-release.yml").read_text(), "package")
+    assert "windows-2022" in packaging
+    # The signing flags are written for bash; Windows gets Git for Windows' shell rather than PowerShell.
+    assert "defaults:\n      run:\n        shell: bash" in packaging
+    assert "            desktop/dist/*.exe\n" in packaging

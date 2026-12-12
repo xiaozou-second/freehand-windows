@@ -12,5 +12,6 @@ try {
   recovery.ack(file, { "freehand.drafts": { a: "latest" } });
   assert.deepEqual(recovery.read(file), {});
   assert.throws(() => recovery.save(file, { credentials: "forbidden" }));
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  // Windows has no POSIX mode bits: the file's ACL is the account's, not this write's.
+  if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

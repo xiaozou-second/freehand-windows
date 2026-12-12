@@ -27,14 +27,25 @@ These actions use the shared local server API, so they also work in `freehand we
 
 ## Supported platforms
 
-Desktop builds target **macOS (Apple Silicon and Intel)** and **Linux x64**. The release workflow builds on native
-macOS runners and Ubuntu 24.04; Linux packaging produces AppImage, deb and x86_64 RPM files.
-RPM packages are intended for Fedora users; the build matrix does not test every Linux distribution.
-Linux ARM64 desktop builds are not covered by the release matrix. **Native Windows: coming soon.**
-The CLI and web interface support macOS, Linux (including Linux under WSL2) and Windows, where the model's commands
-run in the bash Git for Windows installs; WSL2 desktop GUI builds are not a release target. The published 0.1.1
-macOS previews are ad-hoc signed, not Developer ID signed/notarized; install them manually. See the update and
-release requirements below.
+Desktop builds target **macOS (Apple Silicon and Intel)**, **Linux x64** and **Windows x64**. The release workflow
+builds on native macOS runners, Ubuntu 24.04 and Windows Server 2022; Linux packaging produces AppImage, deb and
+x86_64 RPM files, and Windows produces a per-user NSIS installer. RPM packages are intended for Fedora users; the
+build matrix does not test every Linux distribution. Linux ARM64, Windows ARM64 and WSL2 desktop GUI builds are not
+covered by the release matrix. The CLI and web interface support macOS, Linux (including Linux under WSL2) and
+Windows, where the model's commands run in the bash Git for Windows installs. The published 0.1.1 macOS previews are
+ad-hoc signed, not Developer ID signed/notarized, and the Windows installer is not code-signed either; install those
+manually. See the update and release requirements below.
+
+## Install on Windows
+
+Download `Freehand-VERSION-x64-Setup.exe` from [GitHub Releases](https://github.com/microsoft/FreeHand/releases) when
+available, replacing `VERSION` below with that release's version, and run it. It installs per user, in the folder
+chosen during setup, so no administrator rights are needed.
+
+The installer is not code-signed, so SmartScreen shows *"Windows protected your PC"*: choose **More info**, then
+**Run anyway**. The app includes its own CLI, but the model's commands run in bash, so Git for Windows must be
+installed; the app's installer does not add it. `freehand login` works in the app and in PowerShell once the CLI's
+directory is on `PATH`.
 
 ## Install the RPM on Fedora
 
@@ -137,8 +148,8 @@ release installers keep hardened runtime and notarization enabled. Do not distri
 
 ### Release and update channels
 
-The manual **Desktop release** workflow builds native macOS arm64/x64 and Linux artifacts. Signed macOS builds fail
-closed without `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_API_KEY_CONTENT`, `APPLE_API_KEY_ID`, and
+The manual **Desktop release** workflow builds native macOS arm64/x64, Linux and Windows x64 artifacts. Signed macOS
+builds fail closed without `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_API_KEY_CONTENT`, `APPLE_API_KEY_ID`, and
 `APPLE_API_ISSUER` secrets. The key is materialized in a restricted temporary file, not printed. The workflow verifies
 code signing and notarization before accepting signed artifacts. `allow_unsigned=true` is an explicit exception for
 **preview** builds only; stable builds cannot use it.
@@ -153,11 +164,12 @@ Neither channel installs an older or equal version. A channel is selected at bui
 suffix. There is no periodic background polling or download without confirmation. Downloading alone does not
 opt into installation on ordinary app quit.
 
-Publishing is an explicit workflow input and creates **one draft** after the shared CI checks and all three native
+Publishing is an explicit workflow input and creates **one draft** after the shared CI checks and all four native
 builds succeed. The publishing job checks file hashes/sizes, combines both macOS architectures into `latest-mac.yml`,
-keeps AppImage, deb and RPM entries in `latest-linux.yml`, and uploads installers, ZIPs, blockmaps, metadata and desktop
-checksums together. It refuses to overwrite an existing release or a tag on another commit. Review the draft, keep its
-prerelease flag consistent with `channel`, and test it before publishing. See [releasing](../docs/releasing.md).
+keeps AppImage, deb and RPM entries in `latest-linux.yml`, keeps the NSIS installer in `latest.yml`, and uploads
+installers, ZIPs, blockmaps, metadata and desktop checksums together. It refuses to overwrite an existing release or a
+tag on another commit. Review the draft, keep its prerelease flag consistent with `channel`, and test it before
+publishing. See [releasing](../docs/releasing.md).
 The official repository is fixed in `updates.js` and `scripts/release-updates.js`; forks must change these as well as
 `package.json` before distributing their own installers.
 
@@ -173,6 +185,8 @@ startup; development windows do not check.
   Missing/unsupported packages link to the release page, never a package for another architecture.
 - Installed Linux x64 AppImage/deb builds use their matching native updater. Unpacked builds use manual downloads.
 - RPM builds offer the matching RPM download for manual installation with dnf; they do not switch package formats.
+- Installed Windows x64 builds use electron-updater's NSIS updater from `latest.yml`; the app is unsigned, so the
+  installer still shows SmartScreen on the restart that installs it.
 - Downloading and restarting each require a separate confirmation. **Later** keeps the downloaded update ready for
   another check during the current app session, without another download. Across app restarts, electron-updater's
   cache is reused and verified after checking the feed again; the app never silently installs a cached update.

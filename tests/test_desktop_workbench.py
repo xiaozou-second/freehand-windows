@@ -1,18 +1,15 @@
 """Desktop recovery and packaging contracts; no update server or user credentials."""
 from pathlib import Path
 import json
-import os
 import shutil
 import subprocess
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-# The desktop app is built for macOS and Linux; its Node modules resolve POSIX paths (a venv's bin/freehand).
-POSIX_PATHS = pytest.mark.skipif(os.name == "nt", reason="the desktop build targets macOS and Linux")
+# The Node contracts run on every build host: the launcher's own platform is simulated, not the host's.
 
 
-@POSIX_PATHS
 def test_desktop_source_ui_and_cli_selection():
     node = shutil.which("node")
     if not node:
@@ -23,7 +20,6 @@ def test_desktop_source_ui_and_cli_selection():
     assert result.stdout == "ok\n"
 
 
-@POSIX_PATHS
 @pytest.mark.parametrize("script", ["desktop_recovery.js", "desktop_service.js"])
 def test_desktop_service_recovery(script):
     node = shutil.which("node")
@@ -42,9 +38,17 @@ def test_packaging_includes_cli_and_signed_release_configuration():
     assert data["build"]["mac"]["notarize"] and data["build"]["mac"]["hardenedRuntime"]
     assert data["build"]["mac"].get("identity") != "-"
     assert data["dependencies"]["electron-updater"]
+    assert data["scripts"]["bundle:cli"] == "uv run --with pyinstaller python scripts/bundle-cli.py"
     assert "bundle:cli" in data["scripts"]["dist"]
+    # Windows ships an NSIS installer named the way the update metadata and updates.js expect.
+    assert data["build"]["win"]["target"] == ["nsis"]
+    assert data["build"]["win"]["artifactName"] == "${productName}-${version}-${arch}-Setup.${ext}"
     source = (ROOT / "desktop" / "main.js").read_text()
-    assert source.index('"freehand", "freehand"') < source.index('const dirs =')
+    # The bundled CLI is preferred over PATH, and its name is the host's: Windows ships freehand.exe.
+    assert source.index('path.join(process.resourcesPath || __dirname, "freehand", name)') < \
+        source.index("const dirs =")
+    assert 'windows ? "freehand.exe" : "freehand"' in source
+    assert 'windows ? ["freehand.exe", "freehand.cmd", "freehand"] : ["freehand"]' in source
     updates = (ROOT / "desktop" / "updates.js").read_text()
     assert "updates.js" in data["build"]["files"]
     assert 'autoUpdater.autoDownload = false' in updates

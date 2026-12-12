@@ -77,7 +77,7 @@ async function check() {
 
   const main = fs.readFileSync(path.join(__dirname, "..", "desktop", "main.js"), "utf8");
   const accessible = new Set(["/repo/.venv/bin/freehand", "/resources/freehand/freehand", "/installed/freehand"]);
-  const context = vm.createContext({ __dirname: "/repo/desktop", path, os, app: { isPackaged: false },
+  const context = vm.createContext({ __dirname: "/repo/desktop", path: path.posix, os, app: { isPackaged: false },
     process: { env: { PATH: "/installed" }, platform: "darwin", resourcesPath: "/resources" },
     fs: { constants: { X_OK: 1 }, accessSync(file) { if (!accessible.has(file)) throw new Error("missing"); } },
     readState: () => ({}),
@@ -94,6 +94,21 @@ async function check() {
   accessible.delete("/repo/.venv/bin/freehand");
   accessible.delete("/resources/freehand/freehand");
   assert.equal(cli(), "/installed/freehand");
+
+  // A Windows build finds its own frozen binary and an installed CLI's wrapper, neither of which is named freehand.
+  const winAccessible = new Set(["C:\\resources\\freehand\\freehand.exe", "C:\\installed\\freehand.cmd"]);
+  const windows = vm.createContext({ __dirname: "C:\\repo\\desktop", path: path.win32,
+    os: { homedir: () => "C:\\Users\\me" }, app: { isPackaged: true },
+    process: { env: { PATH: "C:\\installed" }, platform: "win32", resourcesPath: "C:\\resources" },
+    fs: { constants: { X_OK: 1 },
+      accessSync(file) { if (!winAccessible.has(file)) throw new Error("missing"); } },
+    readState: () => ({}),
+  });
+  vm.runInContext(main.slice(main.indexOf("function findFreehand()"), main.indexOf("const statePath =")), windows);
+  const winCli = () => vm.runInContext("findFreehand()", windows);
+  assert.equal(winCli(), "C:\\resources\\freehand\\freehand.exe");
+  winAccessible.delete("C:\\resources\\freehand\\freehand.exe");
+  assert.equal(winCli(), "C:\\installed\\freehand.cmd");
 
   let setShortcuts, remembered;
   const shortcuts = vm.createContext({ trusted: () => true, buildMenu() {},

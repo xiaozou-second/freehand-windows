@@ -54,8 +54,8 @@ them well: with weaker models, traditional harnesses still do better ([Results](
 
 Supported platforms: **macOS, Linux and Windows**. The CLI and web interface run in Linux under WSL2 too.
 On Windows, Freehand runs the model's commands in bash, so it needs Git for Windows (which brings one); the
-installer below adds it when it is missing. Desktop builds target macOS (Apple Silicon and Intel) and Linux (x64);
-a native Windows build is **coming soon**. See [desktop/README.md](desktop/README.md) for build details.
+installer below adds it when it is missing. Desktop builds target macOS (Apple Silicon and Intel), Linux (x64) and
+Windows (x64); the Windows installer is built with NSIS. See [desktop/README.md](desktop/README.md) for build details.
 
 On macOS or Linux:
 
